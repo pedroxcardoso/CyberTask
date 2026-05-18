@@ -1,4 +1,5 @@
 using System.Text;
+using CyberTask.API.CQRS.Commands;
 using CyberTask.API.CQRS.Queries;
 using CyberTask.API.Data;
 using CyberTask.API.Services;
@@ -14,6 +15,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Auth service
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<GetBoardQuery>();
+builder.Services.AddScoped<UndoService>();
+builder.Services.AddScoped<CreateCardCommand>();
+builder.Services.AddScoped<MoveCardCommand>();
 
 // JWT Auth
 var jwtKey = builder.Configuration["Jwt:Key"]!;

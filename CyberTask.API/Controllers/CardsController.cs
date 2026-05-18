@@ -1,0 +1,93 @@
+using System.Security.Claims;
+using CyberTask.API.CQRS.Commands;
+using CyberTask.API.Data;
+using CyberTask.API.DTOs.Cards;
+using CyberTask.API.Models;
+using CyberTask.API.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace CyberTask.API.Controllers;
+
+[ApiController]
+[Authorize]
+public class CardsController(AppDbContext db, UndoService undoSvc,
+    CreateCardCommand createCmd, MoveCardCommand moveCmd) : ControllerBase
+{
+    private int CurrentUserId =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    [HttpGet("api/columns/{columnId}/cards")]
+    public async Task<IActionResult> List(int columnId)
+    {
+        var cards = await db.Cards
+            .Where(c => c.ColumnId == columnId)
+            .OrderBy(c => c.Order)
+            .Include(c => c.Assignee)
+            .Select(c => new CardDto(c.Id, c.ColumnId, c.SprintId, c.AssigneeId, c.Title,
+                c.Description, c.Priority.ToString(), c.StoryPoints, c.Order, c.DueDate, c.CreatedAt,
+                c.Assignee != null ? c.Assignee.Name : null))
+            .ToListAsync();
+        return Ok(cards);
+    }
+
+    [HttpGet("api/cards/{id}")]
+    public async Task<IActionResult> Get(int id)
+    {
+        var c = await db.Cards.Include(c => c.Assignee).FirstOrDefaultAsync(c => c.Id == id);
+        if (c == null) return NotFound();
+        return Ok(new CardDto(c.Id, c.ColumnId, c.SprintId, c.AssigneeId, c.Title,
+            c.Description, c.Priority.ToString(), c.StoryPoints, c.Order, c.DueDate, c.CreatedAt,
+            c.Assignee?.Name));
+    }
+
+    [HttpPost("api/columns/{columnId}/cards")]
+    public async Task<IActionResult> Create(int columnId, CreateCardRequest req)
+    {
+        var card = await createCmd.ExecuteAsync(columnId, req, CurrentUserId);
+        return CreatedAtAction(nameof(Get), new { id = card.Id }, card);
+    }
+
+    [HttpPut("api/cards/{id}")]
+    public async Task<IActionResult> Update(int id, UpdateCardRequest req)
+    {
+        var card = await db.Cards.FindAsync(id);
+        if (card == null) return NotFound();
+        if (!Enum.TryParse<CardPriority>(req.Priority, out var priority)) priority = CardPriority.Medium;
+        card.Title = req.Title; card.Description = req.Description;
+        card.Priority = priority; card.StoryPoints = req.StoryPoints;
+        card.DueDate = req.DueDate; card.AssigneeId = req.AssigneeId; card.SprintId = req.SprintId;
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpDelete("api/cards/{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var card = await db.Cards.FindAsync(id);
+        if (card == null) return NotFound();
+        card.DeletedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpPatch("api/cards/{id}/move")]
+    public async Task<IActionResult> Move(int id, MoveCardRequest req)
+    {
+        try
+        {
+            var result = await moveCmd.ExecuteAsync(id, req.ToColumnId, req.NewOrder, CurrentUserId);
+            // TODO: broadcast via SignalR in Task 10
+            return Ok(new { result.UndoToken });
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [HttpPost("api/cards/{id}/undo/{token}")]
+    public async Task<IActionResult> UndoMove(int id, string token)
+    {
+        var success = await undoSvc.UndoMoveAsync(id, token, CurrentUserId);
+        return success ? Ok() : BadRequest(new { message = "Undo expired or invalid." });
+    }
+}
