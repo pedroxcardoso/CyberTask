@@ -20,11 +20,22 @@ public class GetBurndownQuery(AppDbContext db)
         if (totalPoints == 0) totalPoints = sprint.TotalPoints; // fallback if no cards
 
         var totalDays = (sprint.EndDate - sprint.StartDate).Days;
+
+        if (totalDays == 0)
+            return [new BurndownPointDto(sprint.StartDate, totalPoints, totalPoints)];
+
         var points = new List<BurndownPointDto>();
 
+        var sprintCardIds = await db.Cards
+            .Where(c => c.SprintId == sprintId)
+            .Select(c => c.Id)
+            .ToListAsync();
+
         var activities = await db.BoardActivities
-            .Where(a => a.Type == ActivityType.CardMoved && a.CardId != null &&
-                        a.CreatedAt >= sprint.StartDate)
+            .Where(a => a.Type == ActivityType.CardMoved
+                     && a.CardId != null
+                     && sprintCardIds.Contains(a.CardId!.Value)
+                     && a.CreatedAt >= sprint.StartDate)
             .OrderBy(a => a.CreatedAt)
             .ToListAsync();
 
@@ -34,7 +45,7 @@ public class GetBurndownQuery(AppDbContext db)
             var ideal = (int)Math.Round(totalPoints * (1 - (double)i / totalDays));
 
             int? actual = day <= DateTime.UtcNow.Date
-                ? totalPoints - activities.Count(a => a.CreatedAt.Date <= day)
+                ? Math.Max(0, totalPoints - activities.Count(a => a.CreatedAt.Date <= day))
                 : null;
 
             points.Add(new BurndownPointDto(day, ideal, actual));

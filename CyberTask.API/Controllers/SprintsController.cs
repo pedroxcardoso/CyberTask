@@ -19,6 +19,7 @@ public class SprintsController(AppDbContext db, GetBurndownQuery burndownQuery) 
     [HttpGet("api/boards/{boardId}/sprints")]
     public async Task<IActionResult> List(int boardId)
     {
+        if (!await IsMemberAsync(boardId)) return Forbid();
         var sprints = await db.Sprints
             .Where(s => s.BoardId == boardId)
             .OrderByDescending(s => s.StartDate)
@@ -55,6 +56,9 @@ public class SprintsController(AppDbContext db, GetBurndownQuery burndownQuery) 
     [HttpGet("api/sprints/{id}/burndown")]
     public async Task<IActionResult> Burndown(int id)
     {
+        var sprint = await db.Sprints.FindAsync(id);
+        if (sprint == null) return NotFound();
+        if (!await IsMemberAsync(sprint.BoardId)) return Forbid();
         try { return Ok(await burndownQuery.ExecuteAsync(id)); }
         catch (KeyNotFoundException) { return NotFound(); }
     }
