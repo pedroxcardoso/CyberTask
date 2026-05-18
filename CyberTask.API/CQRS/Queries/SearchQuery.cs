@@ -30,10 +30,9 @@ public class SearchQuery(AppDbContext db)
         var members = await db.BoardUsers
             .Where(bu => boardIds.Contains(bu.BoardId) && bu.AcceptedAt != null
                          && (bu.User.Name.Contains(q) || bu.User.Email.Contains(q)))
-            .Include(bu => bu.User)
-            .Take(3)
             .Select(bu => new SearchResultDto("member", bu.UserId, bu.User.Name, bu.User.Email))
             .Distinct()
+            .Take(3)
             .ToListAsync();
 
         return [..cards, ..boards, ..members];

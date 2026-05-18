@@ -24,16 +24,19 @@ public class GetAnalyticsQuery(AppDbContext db)
             .ToListAsync();
 
         var completedThisWeek = await db.BoardActivities
-            .Where(a => boardIds.Contains(a.BoardId) && a.Type == Models.ActivityType.CardMoved
-                        && a.CreatedAt >= weekStart)
+            .Where(a => boardIds.Contains(a.BoardId)
+                        && a.Type == Models.ActivityType.CardMoved
+                        && a.CreatedAt >= weekStart
+                        && a.Card != null
+                        && a.Card.Column.Name.ToLower().Contains("done"))
             .CountAsync();
 
-        var closedSprints = await db.Sprints
+        var closedSprintPointsQuery = db.Sprints
             .Where(s => boardIds.Contains(s.BoardId) && s.Status == Models.SprintStatus.Closed)
-            .ToListAsync();
+            .Select(s => (double)s.TotalPoints);
 
-        var velocity = closedSprints.Count > 0
-            ? closedSprints.Average(s => (double)s.TotalPoints)
+        var velocity = await closedSprintPointsQuery.AnyAsync()
+            ? await closedSprintPointsQuery.AverageAsync()
             : 0.0;
 
         var activeToday = await db.BoardActivities
@@ -41,5 +44,6 @@ public class GetAnalyticsQuery(AppDbContext db)
             .Select(a => a.UserId).Distinct().CountAsync();
 
         return new AnalyticsDashboardDto(completedThisWeek, velocity, activeToday, []);
+
     }
 }
