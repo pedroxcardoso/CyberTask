@@ -77,7 +77,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     [HttpPut("api/cards/{id}")]
     public async Task<IActionResult> Update(int id, UpdateCardRequest req)
     {
-        var card = await db.Cards.FindAsync(id);
+        var card = await db.Cards.FirstOrDefaultAsync(c => c.Id == id);
         if (card == null) return NotFound();
         if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         if (!Enum.TryParse<CardPriority>(req.Priority, out var priority)) priority = CardPriority.Medium;
@@ -91,7 +91,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     [HttpDelete("api/cards/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var card = await db.Cards.FindAsync(id);
+        var card = await db.Cards.FirstOrDefaultAsync(c => c.Id == id);
         if (card == null) return NotFound();
         if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         card.DeletedAt = DateTime.UtcNow;

@@ -11,7 +11,7 @@ public class MoveCardCommand(AppDbContext db)
     public async Task<MoveCardResult> ExecuteAsync(
         int cardId, int toColumnId, int newOrder, int userId)
     {
-        var card = await db.Cards.FindAsync(cardId)
+        var card = await db.Cards.FirstOrDefaultAsync(c => c.Id == cardId)
             ?? throw new KeyNotFoundException($"Card {cardId} not found.");
 
         var fromColumnId = card.ColumnId;
@@ -28,7 +28,7 @@ public class MoveCardCommand(AppDbContext db)
             Payload = System.Text.Json.JsonSerializer.Serialize(new
             {
                 fromColumnId, toColumnId, newOrder, undoToken,
-                undoExpiresAt = DateTime.UtcNow.AddSeconds(5)
+                undoExpiresAt = DateTime.UtcNow.AddSeconds(30)
             })
         });
 

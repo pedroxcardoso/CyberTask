@@ -60,6 +60,9 @@ public class BoardMembersController(AppDbContext db) : ControllerBase
         if (invite == null) return NotFound();
         if (invite.UserId != CurrentUserId) return Forbid();
 
+        var boardExists = await db.Boards.AnyAsync(b => b.Id == invite.BoardId);
+        if (!boardExists) return NotFound(new { message = "Board no longer exists." });
+
         invite.AcceptedAt = DateTime.UtcNow;
         invite.InviteToken = null;
         await db.SaveChangesAsync();

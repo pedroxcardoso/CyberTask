@@ -23,7 +23,7 @@ public class UndoService(AppDbContext db)
         if (DateTime.UtcNow > expiresAt) return false;
 
         var fromColumnId = payload.GetProperty("fromColumnId").GetInt32();
-        var card = await db.Cards.FindAsync(cardId);
+        var card = await db.Cards.FirstOrDefaultAsync(c => c.Id == cardId);
         if (card == null) return false;
 
         card.ColumnId = fromColumnId;
