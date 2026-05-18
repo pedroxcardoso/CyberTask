@@ -1,12 +1,14 @@
 using System.Security.Claims;
+using CyberTask.API.Data;
 using CyberTask.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 
 namespace CyberTask.API.Hubs;
 
 [Authorize]
-public class BoardHub(PresenceService presence) : Hub
+public class BoardHub(PresenceService presence, IServiceScopeFactory scopeFactory) : Hub
 {
     private int CurrentUserId =>
         int.Parse(Context.User!.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -15,6 +17,16 @@ public class BoardHub(PresenceService presence) : Hub
 
     public async Task JoinBoard(int boardId)
     {
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var isMember = await db.BoardUsers.AnyAsync(bu =>
+            bu.BoardId == boardId && bu.UserId == CurrentUserId && bu.AcceptedAt != null);
+        if (!isMember)
+        {
+            await Clients.Caller.SendAsync("Error", "Not a member of this board.");
+            return;
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, $"board-{boardId}");
         presence.JoinBoard(boardId, Context.ConnectionId, CurrentUserId, CurrentUserName);
         var onlineUsers = presence.GetOnlineUsers(boardId);

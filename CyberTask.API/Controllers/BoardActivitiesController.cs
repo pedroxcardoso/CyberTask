@@ -22,6 +22,7 @@ public class BoardActivitiesController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> List(int boardId, [FromQuery] int take = 20)
     {
         if (!await IsMemberAsync(boardId)) return Forbid();
+        take = Math.Clamp(take, 1, 100);
         var activities = await db.BoardActivities
             .Where(a => a.BoardId == boardId)
             .OrderByDescending(a => a.CreatedAt)

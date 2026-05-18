@@ -103,6 +103,16 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     public async Task<IActionResult> Move(int id, MoveCardRequest req)
     {
         if (!await IsBoardMemberByCardAsync(id)) return Forbid();
+        var sourceBoardId = await db.Cards
+            .Where(c => c.Id == id)
+            .Select(c => c.Column.BoardId)
+            .FirstOrDefaultAsync();
+        var destBoardId = await db.Columns
+            .Where(c => c.Id == req.ToColumnId)
+            .Select(c => (int?)c.BoardId)
+            .FirstOrDefaultAsync();
+        if (destBoardId == null || destBoardId != sourceBoardId)
+            return BadRequest(new { message = "Target column does not belong to this board." });
         try
         {
             var result = await moveCmd.ExecuteAsync(id, req.ToColumnId, req.NewOrder, CurrentUserId);
