@@ -2,6 +2,7 @@ using System.Text;
 using CyberTask.API.CQRS.Commands;
 using CyberTask.API.CQRS.Queries;
 using CyberTask.API.Data;
+using CyberTask.API.Hubs;
 using CyberTask.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<PresenceService>();
 
 var app = builder.Build();
 
@@ -75,4 +78,5 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<BoardHub>("/hubs/board");
 app.Run();

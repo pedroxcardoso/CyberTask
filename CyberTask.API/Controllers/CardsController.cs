@@ -2,10 +2,12 @@ using System.Security.Claims;
 using CyberTask.API.CQRS.Commands;
 using CyberTask.API.Data;
 using CyberTask.API.DTOs.Cards;
+using CyberTask.API.Hubs;
 using CyberTask.API.Models;
 using CyberTask.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace CyberTask.API.Controllers;
@@ -13,7 +15,8 @@ namespace CyberTask.API.Controllers;
 [ApiController]
 [Authorize]
 public class CardsController(AppDbContext db, UndoService undoSvc,
-    CreateCardCommand createCmd, MoveCardCommand moveCmd) : ControllerBase
+    CreateCardCommand createCmd, MoveCardCommand moveCmd,
+    IHubContext<BoardHub> hub) : ControllerBase
 {
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -65,6 +68,9 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     {
         if (!await IsBoardMemberByColumnAsync(columnId)) return Forbid();
         var card = await createCmd.ExecuteAsync(columnId, req, CurrentUserId);
+        var boardId = await db.Columns.Where(c => c.Id == columnId).Select(c => c.BoardId).FirstOrDefaultAsync();
+        await hub.Clients.Group($"board-{boardId}").SendAsync("CardCreated",
+            new { card.Id, card.ColumnId, card.Title, card.Order });
         return CreatedAtAction(nameof(Get), new { id = card.Id }, card);
     }
 
@@ -100,7 +106,11 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
         try
         {
             var result = await moveCmd.ExecuteAsync(id, req.ToColumnId, req.NewOrder, CurrentUserId);
-            // TODO: broadcast via SignalR in Task 10
+            var boardId = await db.Columns.Where(c => c.Id == req.ToColumnId).Select(c => c.BoardId).FirstAsync();
+            await hub.Clients.Group($"board-{boardId}").SendAsync("CardMoved", new
+            {
+                cardId = id, result.FromColumnId, result.ToColumnId, req.NewOrder, result.UndoToken
+            });
             return Ok(new { result.UndoToken });
         }
         catch (KeyNotFoundException) { return NotFound(); }
