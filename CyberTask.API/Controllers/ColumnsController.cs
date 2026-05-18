@@ -15,9 +15,14 @@ public class ColumnsController(AppDbContext db) : ControllerBase
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    private async Task<bool> IsMemberAsync(int boardId) =>
+        await db.BoardUsers.AnyAsync(bu =>
+            bu.BoardId == boardId && bu.UserId == CurrentUserId && bu.AcceptedAt != null);
+
     [HttpGet("api/boards/{boardId}/columns")]
     public async Task<IActionResult> List(int boardId)
     {
+        if (!await IsMemberAsync(boardId)) return Forbid();
         var cols = await db.Columns
             .Where(c => c.BoardId == boardId)
             .OrderBy(c => c.Order)
@@ -29,6 +34,7 @@ public class ColumnsController(AppDbContext db) : ControllerBase
     [HttpPost("api/boards/{boardId}/columns")]
     public async Task<IActionResult> Create(int boardId, CreateColumnRequest req)
     {
+        if (!await IsMemberAsync(boardId)) return Forbid();
         var maxOrder = await db.Columns.Where(c => c.BoardId == boardId)
             .Select(c => (int?)c.Order).MaxAsync() ?? 0;
         var col = new Column { BoardId = boardId, Name = req.Name,
@@ -43,6 +49,7 @@ public class ColumnsController(AppDbContext db) : ControllerBase
     {
         var col = await db.Columns.FindAsync(id);
         if (col == null) return NotFound();
+        if (!await IsMemberAsync(col.BoardId)) return Forbid();
         col.Name = req.Name; col.Color = req.Color; col.WipLimit = req.WipLimit;
         await db.SaveChangesAsync();
         return NoContent();
@@ -53,6 +60,7 @@ public class ColumnsController(AppDbContext db) : ControllerBase
     {
         var col = await db.Columns.FindAsync(id);
         if (col == null) return NotFound();
+        if (!await IsMemberAsync(col.BoardId)) return Forbid();
         db.Columns.Remove(col);
         await db.SaveChangesAsync();
         return NoContent();

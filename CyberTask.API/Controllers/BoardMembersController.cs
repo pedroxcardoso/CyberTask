@@ -16,9 +16,14 @@ public class BoardMembersController(AppDbContext db) : ControllerBase
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    private async Task<bool> IsMemberAsync(int boardId) =>
+        await db.BoardUsers.AnyAsync(bu =>
+            bu.BoardId == boardId && bu.UserId == CurrentUserId && bu.AcceptedAt != null);
+
     [HttpGet]
     public async Task<IActionResult> List(int boardId)
     {
+        if (!await IsMemberAsync(boardId)) return Forbid();
         var members = await db.BoardUsers
             .Where(bu => bu.BoardId == boardId && bu.AcceptedAt != null)
             .Include(bu => bu.User)
@@ -31,6 +36,7 @@ public class BoardMembersController(AppDbContext db) : ControllerBase
     [HttpPost("invite")]
     public async Task<IActionResult> Invite(int boardId, InviteMemberRequest req)
     {
+        if (!await IsMemberAsync(boardId)) return Forbid();
         var targetUser = await db.Users.FirstOrDefaultAsync(u => u.Email == req.Email);
         if (targetUser == null) return NotFound(new { message = "User not found." });
 

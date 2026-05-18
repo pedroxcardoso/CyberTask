@@ -10,7 +10,6 @@ public class GetBoardQuery(AppDbContext db)
     {
         var board = await db.Boards
             .Include(b => b.Members).ThenInclude(m => m.User)
-            .Include(b => b.Columns)
             .FirstOrDefaultAsync(b => b.Id == boardId);
 
         if (board == null) return null;

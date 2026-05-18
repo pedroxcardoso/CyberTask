@@ -12,7 +12,7 @@ namespace CyberTask.API.Controllers;
 [ApiController]
 [Route("api/boards")]
 [Authorize]
-public class BoardsController(AppDbContext db) : ControllerBase
+public class BoardsController(AppDbContext db, GetBoardQuery boardQuery) : ControllerBase
 {
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -48,15 +48,14 @@ public class BoardsController(AppDbContext db) : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> Get(int id)
     {
-        var query = new GetBoardQuery(db);
-        var board = await query.ExecuteAsync(id, CurrentUserId);
+        var board = await boardQuery.ExecuteAsync(id, CurrentUserId);
         return board == null ? NotFound() : Ok(board);
     }
 
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, UpdateBoardRequest req)
     {
-        var board = await db.Boards.FindAsync(id);
+        var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == id);
         if (board == null) return NotFound();
         if (!await IsMemberAsync(id)) return Forbid();
 
@@ -70,7 +69,7 @@ public class BoardsController(AppDbContext db) : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var board = await db.Boards.FindAsync(id);
+        var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == id);
         if (board == null) return NotFound();
         if (board.OwnerId != CurrentUserId) return Forbid();
 
