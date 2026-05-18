@@ -1,4 +1,5 @@
 using System.Text;
+using CyberTask.API.CQRS.Queries;
 using CyberTask.API.Data;
 using CyberTask.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -12,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Auth service
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<GetBoardQuery>();
 
 // JWT Auth
 var jwtKey = builder.Configuration["Jwt:Key"]!;
