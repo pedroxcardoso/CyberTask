@@ -9,6 +9,10 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var webRootPath = builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+Directory.CreateDirectory(Path.Combine(webRootPath, "attachments"));
+builder.Environment.WebRootPath ??= webRootPath;
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -16,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<GetBoardQuery>();
 builder.Services.AddScoped<UndoService>();
+builder.Services.AddScoped<FileService>();
 builder.Services.AddScoped<CreateCardCommand>();
 builder.Services.AddScoped<MoveCardCommand>();
 builder.Services.AddScoped<GetBurndownQuery>();
@@ -66,6 +71,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
