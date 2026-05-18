@@ -417,7 +417,7 @@ namespace CyberTask.API.Migrations
                     b.HasOne("CyberTask.API.Models.User", "UploadedBy")
                         .WithMany()
                         .HasForeignKey("UploadedById")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Card");
@@ -473,7 +473,7 @@ namespace CyberTask.API.Migrations
                     b.HasOne("CyberTask.API.Models.User", "User")
                         .WithMany("BoardUsers")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Board");
@@ -522,7 +522,7 @@ namespace CyberTask.API.Migrations
                     b.HasOne("CyberTask.API.Models.User", "Author")
                         .WithMany()
                         .HasForeignKey("AuthorId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("CyberTask.API.Models.Card", "Card")
@@ -547,7 +547,7 @@ namespace CyberTask.API.Migrations
                     b.HasOne("CyberTask.API.Models.User", "User")
                         .WithMany("Notifications")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Activity");

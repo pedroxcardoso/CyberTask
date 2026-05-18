@@ -46,5 +46,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         mb.Entity<Card>().HasOne(c => c.Assignee).WithMany().HasForeignKey(c => c.AssigneeId).OnDelete(DeleteBehavior.SetNull);
         mb.Entity<Card>().HasOne(c => c.Sprint).WithMany(s => s.Cards).HasForeignKey(c => c.SprintId).OnDelete(DeleteBehavior.SetNull);
         mb.Entity<BoardActivity>().HasOne(a => a.Card).WithMany(c => c.Activities).HasForeignKey(a => a.CardId).OnDelete(DeleteBehavior.SetNull);
+
+        // Restrict to avoid multiple cascade paths
+        mb.Entity<Attachment>()
+            .HasOne(a => a.UploadedBy)
+            .WithMany()
+            .HasForeignKey(a => a.UploadedById)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        mb.Entity<Comment>()
+            .HasOne(c => c.Author)
+            .WithMany()
+            .HasForeignKey(c => c.AuthorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        mb.Entity<BoardUser>()
+            .HasOne(bu => bu.User)
+            .WithMany(u => u.BoardUsers)
+            .HasForeignKey(bu => bu.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        mb.Entity<Notification>()
+            .HasOne(n => n.User)
+            .WithMany(u => u.Notifications)
+            .HasForeignKey(n => n.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
