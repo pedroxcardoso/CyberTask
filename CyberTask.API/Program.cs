@@ -18,6 +18,7 @@ builder.Services.AddScoped<GetBoardQuery>();
 builder.Services.AddScoped<UndoService>();
 builder.Services.AddScoped<CreateCardCommand>();
 builder.Services.AddScoped<MoveCardCommand>();
+builder.Services.AddScoped<GetBurndownQuery>();
 
 // JWT Auth
 var jwtKey = builder.Configuration["Jwt:Key"]!;
