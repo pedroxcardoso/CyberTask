@@ -53,6 +53,7 @@ public class AttachmentsController(AppDbContext db, FileService fileSvc, IWebHos
         var attachment = await db.Attachments.FindAsync(id);
         if (attachment == null) return NotFound();
         if (!await IsBoardMemberByCardAsync(attachment.CardId)) return Forbid();
+        if (attachment.UploadedById != CurrentUserId) return Forbid();
         var fullPath = Path.Combine(env.WebRootPath, attachment.FilePath);
         if (System.IO.File.Exists(fullPath)) System.IO.File.Delete(fullPath);
         db.Attachments.Remove(attachment);

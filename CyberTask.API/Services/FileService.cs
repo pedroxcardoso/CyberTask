@@ -25,7 +25,8 @@ public class FileService(AppDbContext db, IConfiguration config, IWebHostEnviron
             throw new InvalidOperationException("File type not allowed.");
 
         var boardId = await db.Cards.Where(c => c.Id == cardId)
-            .Select(c => c.Column.BoardId).FirstOrDefaultAsync();
+            .Select(c => (int?)c.Column.BoardId).FirstOrDefaultAsync()
+            ?? throw new InvalidOperationException("Card not found.");
 
         var dir = Path.Combine(env.WebRootPath, "attachments", boardId.ToString(), cardId.ToString());
         Directory.CreateDirectory(dir);
@@ -33,18 +34,30 @@ public class FileService(AppDbContext db, IConfiguration config, IWebHostEnviron
         var fileName = $"{Guid.NewGuid():N}_{Path.GetFileName(file.FileName)}";
         var filePath = Path.Combine(dir, fileName);
 
-        await using var stream = new FileStream(filePath, FileMode.Create);
-        await file.CopyToAsync(stream);
+        await using (var stream = new FileStream(filePath, FileMode.Create))
+        {
+            await file.CopyToAsync(stream);
+        }
 
         var attachment = new Attachment
         {
             CardId = cardId, UploadedById = uploadedById,
             FileName = file.FileName,
-            FilePath = Path.Combine("attachments", boardId.ToString(), cardId.ToString(), fileName),
+            FilePath = $"attachments/{boardId}/{cardId}/{fileName}",
             FileSize = file.Length, MimeType = file.ContentType
         };
-        db.Attachments.Add(attachment);
-        await db.SaveChangesAsync();
+
+        try
+        {
+            db.Attachments.Add(attachment);
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath);
+            throw;
+        }
+
         return attachment;
     }
 }

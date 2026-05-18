@@ -49,7 +49,7 @@ public class CommentsController(AppDbContext db) : ControllerBase
     [HttpPut("api/comments/{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] string content)
     {
-        var comment = await db.Comments.FindAsync(id);
+        var comment = await db.Comments.FirstOrDefaultAsync(c => c.Id == id);
         if (comment == null || comment.AuthorId != CurrentUserId) return Forbid();
         comment.Content = content; comment.EditedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -59,7 +59,7 @@ public class CommentsController(AppDbContext db) : ControllerBase
     [HttpDelete("api/comments/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var comment = await db.Comments.FindAsync(id);
+        var comment = await db.Comments.FirstOrDefaultAsync(c => c.Id == id);
         if (comment == null || comment.AuthorId != CurrentUserId) return Forbid();
         comment.DeletedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
