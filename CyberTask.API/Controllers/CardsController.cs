@@ -18,9 +18,26 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    private async Task<bool> IsBoardMemberByCardAsync(int cardId)
+    {
+        var boardId = await db.Cards
+            .Where(c => c.Id == cardId)
+            .Select(c => c.Column.BoardId)
+            .FirstOrDefaultAsync();
+        return await db.BoardUsers.AnyAsync(bu =>
+            bu.BoardId == boardId && bu.UserId == CurrentUserId && bu.AcceptedAt != null);
+    }
+
+    private async Task<bool> IsBoardMemberByColumnAsync(int columnId) =>
+        await db.Columns
+            .Where(c => c.Id == columnId)
+            .AnyAsync(c => db.BoardUsers.Any(bu =>
+                bu.BoardId == c.BoardId && bu.UserId == CurrentUserId && bu.AcceptedAt != null));
+
     [HttpGet("api/columns/{columnId}/cards")]
     public async Task<IActionResult> List(int columnId)
     {
+        if (!await IsBoardMemberByColumnAsync(columnId)) return Forbid();
         var cards = await db.Cards
             .Where(c => c.ColumnId == columnId)
             .OrderBy(c => c.Order)
@@ -37,6 +54,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     {
         var c = await db.Cards.Include(c => c.Assignee).FirstOrDefaultAsync(c => c.Id == id);
         if (c == null) return NotFound();
+        if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         return Ok(new CardDto(c.Id, c.ColumnId, c.SprintId, c.AssigneeId, c.Title,
             c.Description, c.Priority.ToString(), c.StoryPoints, c.Order, c.DueDate, c.CreatedAt,
             c.Assignee?.Name));
@@ -45,6 +63,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     [HttpPost("api/columns/{columnId}/cards")]
     public async Task<IActionResult> Create(int columnId, CreateCardRequest req)
     {
+        if (!await IsBoardMemberByColumnAsync(columnId)) return Forbid();
         var card = await createCmd.ExecuteAsync(columnId, req, CurrentUserId);
         return CreatedAtAction(nameof(Get), new { id = card.Id }, card);
     }
@@ -54,6 +73,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     {
         var card = await db.Cards.FindAsync(id);
         if (card == null) return NotFound();
+        if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         if (!Enum.TryParse<CardPriority>(req.Priority, out var priority)) priority = CardPriority.Medium;
         card.Title = req.Title; card.Description = req.Description;
         card.Priority = priority; card.StoryPoints = req.StoryPoints;
@@ -67,6 +87,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     {
         var card = await db.Cards.FindAsync(id);
         if (card == null) return NotFound();
+        if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         card.DeletedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         return NoContent();
@@ -75,6 +96,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     [HttpPatch("api/cards/{id}/move")]
     public async Task<IActionResult> Move(int id, MoveCardRequest req)
     {
+        if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         try
         {
             var result = await moveCmd.ExecuteAsync(id, req.ToColumnId, req.NewOrder, CurrentUserId);
@@ -87,6 +109,7 @@ public class CardsController(AppDbContext db, UndoService undoSvc,
     [HttpPost("api/cards/{id}/undo/{token}")]
     public async Task<IActionResult> UndoMove(int id, string token)
     {
+        if (!await IsBoardMemberByCardAsync(id)) return Forbid();
         var success = await undoSvc.UndoMoveAsync(id, token, CurrentUserId);
         return success ? Ok() : BadRequest(new { message = "Undo expired or invalid." });
     }

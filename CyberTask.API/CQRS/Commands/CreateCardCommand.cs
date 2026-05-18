@@ -23,6 +23,7 @@ public class CreateCardCommand(AppDbContext db)
             DueDate = req.DueDate, AssigneeId = req.AssigneeId, Order = maxOrder + 1
         };
         db.Cards.Add(card);
+        await db.SaveChangesAsync(); // get card.Id before logging activity
 
         var boardId = await db.Columns.Where(c => c.Id == columnId)
                                .Select(c => c.BoardId).FirstAsync();
@@ -32,8 +33,8 @@ public class CreateCardCommand(AppDbContext db)
             Type = ActivityType.CardCreated,
             Payload = System.Text.Json.JsonSerializer.Serialize(new { title = req.Title })
         });
-
         await db.SaveChangesAsync();
+
         return card;
     }
 }
