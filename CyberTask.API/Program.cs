@@ -25,6 +25,8 @@ builder.Services.AddScoped<FileService>();
 builder.Services.AddScoped<CreateCardCommand>();
 builder.Services.AddScoped<MoveCardCommand>();
 builder.Services.AddScoped<GetBurndownQuery>();
+builder.Services.AddScoped<GetAnalyticsQuery>();
+builder.Services.AddScoped<SearchQuery>();
 
 // JWT Auth
 var jwtKey = builder.Configuration["Jwt:Key"]!;
