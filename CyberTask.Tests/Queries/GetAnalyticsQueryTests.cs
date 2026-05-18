@@ -22,10 +22,10 @@ public class GetAnalyticsQueryTests
         var card = new Card { Column = doneColumn, Title = "Task 1" };
         db.Cards.Add(card);
 
-        // 2 activities: 1 this week (linked to done column card), 1 last week
+        // 2 activities: 1 today (linked to done column card), 1 last week
         db.BoardActivities.AddRange(
             new BoardActivity { Board = board, UserId = 1, Type = ActivityType.CardMoved,
-                Card = card, Payload = "{}", CreatedAt = DateTime.UtcNow.AddDays(-1) },
+                Card = card, Payload = "{}", CreatedAt = DateTime.UtcNow.AddHours(-1) },
             new BoardActivity { Board = board, UserId = 1, Type = ActivityType.CardMoved,
                 Card = card, Payload = "{}", CreatedAt = DateTime.UtcNow.AddDays(-8) }
         );
@@ -35,6 +35,6 @@ public class GetAnalyticsQueryTests
         var result = await query.ExecuteAsync(1); // userId 1
 
         result.CompletedCardsThisWeek.Should().Be(1);
-        result.ActiveUsersToday.Should().BeGreaterThanOrEqualTo(0);
+        result.ActiveUsersToday.Should().Be(1);
     }
 }

@@ -17,14 +17,16 @@ public class SearchQuery(AppDbContext db)
 
         var cards = await db.Cards
             .Where(c => boardIds.Contains(c.Column.BoardId) && c.Title.Contains(q))
-            .Take(5)
             .Select(c => new SearchResultDto("card", c.Id, c.Title, c.Column.Name))
+            .Distinct()
+            .Take(5)
             .ToListAsync();
 
         var boards = await db.Boards
             .Where(b => boardIds.Contains(b.Id) && b.Name.Contains(q))
-            .Take(3)
             .Select(b => new SearchResultDto("board", b.Id, b.Name, null))
+            .Distinct()
+            .Take(3)
             .ToListAsync();
 
         var members = await db.BoardUsers
